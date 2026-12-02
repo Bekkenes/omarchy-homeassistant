@@ -9,5 +9,10 @@
   "panel.autostart": "Start hidden with the desktop",
   "panel.save": "Save",
   "panel.restart": "Reload app",
-  "panel.signIn": "Sign in once in the app window; it remembers you after that."
+  "panel.signIn": "Sign in once in the app window; it remembers you after that.",
+  "panel.mode": "Show as",
+  "mode.fullscreen": "Fullscreen",
+  "mode.tiled": "Tiled",
+  "mode.floating": "Floating",
+  "panel.sidebar": "Show Home Assistant sidebar"
 }

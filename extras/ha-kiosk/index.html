@@ -32,6 +32,8 @@ const CSS = {
   'ha-drawer': ':host{--ha-sidebar-width:0px!important}.sidebar-shell,.mdc-drawer,aside{display:none!important}.app-content,.mdc-drawer-app-content{margin-left:0!important;padding-left:0!important;padding-inline-start:0!important;width:100%!important}',
   'hui-root': '.header,app-header,.toolbar{display:none!important}#view{padding-top:0!important;min-height:100%!important;padding-left:env(safe-area-inset-left)!important;padding-right:env(safe-area-inset-right)!important}:host{--header-height:0px!important}',
 };
+// ?sidebar=1 keeps Home Assistant's sidebar (the header stays hidden).
+if (new URLSearchParams(location.search).get('sidebar') === '1') { delete CSS['home-assistant-main']; delete CSS['ha-drawer']; }
 const frame = document.getElementById('ha');
 // Which dashboard to show: ?dash=/lovelace/0 (same Home Assistant only).
 const dash = new URLSearchParams(location.search).get('dash') || '/lovelace/0';

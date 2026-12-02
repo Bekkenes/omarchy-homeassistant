@@ -9,5 +9,10 @@
   "panel.autostart": "Start skjult sammen med skrivebordet",
   "panel.save": "Lagre",
   "panel.restart": "Last appen på nytt",
-  "panel.signIn": "Logg inn én gang i app-vinduet; deretter husker den deg."
+  "panel.signIn": "Logg inn én gang i app-vinduet; deretter husker den deg.",
+  "panel.mode": "Vis som",
+  "mode.fullscreen": "Fullskjerm",
+  "mode.tiled": "Flislagt",
+  "mode.floating": "Flytende",
+  "panel.sidebar": "Vis Home Assistant-sidemenyen"
 }

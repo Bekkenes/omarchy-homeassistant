@@ -24,6 +24,16 @@ BarWidget {
 
   readonly property string url: cleanUrl(setting("url", ""))
   readonly property bool autostart: setting("autostart", true) !== false
+  // How the app sits on its workspace: fullscreen (over the bar too), tiled
+  // (fills the screen below the bar) or floating (a centered window).
+  readonly property var modes: ["fullscreen", "tiled", "floating"]
+  readonly property string mode: modes.indexOf(setting("mode", "tiled")) >= 0 ? setting("mode", "tiled") : "tiled"
+  onModeChanged: poll()
+  // Keep Home Assistant's sidebar. Passed to the page as ?sidebar=1, which the
+  // ha-kiosk page reads; Home Assistant itself ignores it.
+  readonly property bool sidebar: setting("sidebar", false) === true
+  readonly property string launchUrl: !url || !sidebar ? url
+    : url.replace(/(#.*)?$/, function(hash) { return (url.split("#")[0].indexOf("?") >= 0 ? "&" : "?") + "sidebar=1" + (hash || "") })
 
   // Chromium names an --app window "chrome-<host>__<path>-<profile>", so the
   // host is enough to recognise the window we just started.
@@ -55,7 +65,7 @@ BarWidget {
     if (!root.url) return
     root.showWhenAdopted = showIt
     root.adoptUntil = Date.now() + 30000
-    Quickshell.execDetached(["omarchy-launch-webapp", root.url, "--user-data-dir=" + root.profileDir])
+    Quickshell.execDetached(["omarchy-launch-webapp", root.launchUrl, "--user-data-dir=" + root.profileDir])
     adoptTimer.start()
   }
 
@@ -65,6 +75,14 @@ BarWidget {
     poll()
   }
   property bool pendingToggle: false
+  property string placedKey: ""
+
+  // omarchy-shell homeassistant toggle — for a keybinding.
+  ShellIpc {
+    target: "homeassistant"
+    enabled: !root.isSecondaryInstance()
+    function toggle(): void { root.toggle() }
+  }
 
   function restartApp() {
     // Close what is there, then start fresh, shown.
@@ -79,15 +97,52 @@ BarWidget {
 
   Process {
     id: clients
-    command: ["hyprctl", "-j", "clients"]
+    command: ["sh", "-c", 'printf \'{"clients":%s,"monitors":%s}\' "$(hyprctl -j clients)" "$(hyprctl -j monitors)"']
     stdout: StdioCollector {
       onStreamFinished: root.handleClients(this.text)
     }
   }
 
+  // Put the app window in the chosen mode. A floating window gets a
+  // comfortable size in the middle of its monitor.
+  function place(win, monitors) {
+    var target = luaString("address:" + win.address)
+    var fs = function(action) { dispatch("hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"" + action + "\", window = " + target + " })") }
+    var flt = function(action) { dispatch("hl.dsp.window.float({ action = \"" + action + "\", window = " + target + " })") }
+
+    if (root.mode === "fullscreen") {
+      if (win.floating) flt("off")
+      fs("set")
+      return
+    }
+    if (win.fullscreen) fs("unset")
+    if (root.mode === "tiled") {
+      if (win.floating) flt("off")
+      return
+    }
+
+    var mon = null
+    for (var i = 0; i < monitors.length; i++) if (monitors[i].id === win.monitor) mon = monitors[i]
+    if (!mon && monitors.length) mon = monitors[0]
+    var scale = mon && mon.scale > 0 ? mon.scale : 1
+    var quarter = mon && mon.transform % 2 === 1
+    var w = (mon ? (quarter ? mon.height : mon.width) : 1920) / scale
+    var h = (mon ? (quarter ? mon.width : mon.height) : 1080) / scale
+    var r = mon && mon.reserved ? mon.reserved : [0, 0, 0, 0]
+    w -= (r[0] || 0) + (r[2] || 0)
+    h -= (r[1] || 0) + (r[3] || 0)
+    var width = Math.round(Math.min(w * 0.9, Math.max(1100, Math.min(1800, w * 0.6))))
+    var height = Math.round(h * 0.88)
+    flt("on")
+    dispatch("hl.dsp.window.resize({ x = " + width + ", y = " + height + ", relative = false, window = " + target + " })")
+    dispatch("hl.dsp.window.center({ window = " + target + " })")
+  }
+
   function handleClients(text) {
-    var list = []
-    try { list = JSON.parse(text) || [] } catch (e) { list = [] }
+    var data = {}
+    try { data = JSON.parse(text) || {} } catch (e) { data = {} }
+    var list = Array.isArray(data.clients) ? data.clients : []
+    var monitors = Array.isArray(data.monitors) ? data.monitors : []
     var mine = null, stray = null
     for (var i = 0; i < list.length && i < 1000; i++) {
       var c = list[i]
@@ -113,6 +168,8 @@ BarWidget {
       // The window we started: move it onto the special workspace without
       // following it, then open the workspace if it was asked for.
       dispatch("hl.dsp.window.move({ workspace = " + luaString(root.special) + ", follow = false, window = " + luaString("address:" + stray.address) + " })")
+      place(stray, monitors)
+      root.placedKey = stray.address + "|" + root.mode
       root.adoptUntil = 0
       adoptTimer.stop()
       root.running = true
@@ -121,6 +178,12 @@ BarWidget {
     }
 
     root.running = !!mine
+    // Apply the mode once per window and whenever it changes; after that the
+    // window is left as you arrange it.
+    if (mine && root.placedKey !== mine.address + "|" + root.mode) {
+      root.placedKey = mine.address + "|" + root.mode
+      place(mine, monitors)
+    }
     if (root.pendingToggle) {
       root.pendingToggle = false
       if (mine) dispatch("hl.dsp.workspace.toggle_special(" + luaString(root.workspaceName) + ")")
@@ -282,6 +345,48 @@ BarWidget {
           checked: root.autostart
           foreground: popup.fg
           onToggled: root.persistSettings({ autostart: !root.autostart })
+        }
+      }
+
+      Item {
+        width: parent.width
+        height: Math.max(sideLabel.implicitHeight, sideToggle.implicitHeight)
+        Text {
+          id: sideLabel
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: strings.t("panel.sidebar")
+          color: popup.fg
+          font.family: popup.fontFamily
+          font.pixelSize: Style.font.body
+        }
+        ToggleSwitch {
+          id: sideToggle
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          checked: root.sidebar
+          foreground: popup.fg
+          onToggled: {
+            root.persistSettings({ sidebar: !root.sidebar })
+            if (root.running) Qt.callLater(root.restartApp)
+          }
+        }
+      }
+
+      PanelSectionHeader { foreground: popup.fg; text: strings.t("panel.mode") }
+
+      Row {
+        spacing: Style.space(6)
+        Repeater {
+          model: root.modes
+          Button {
+            required property string modelData
+            text: strings.t("mode." + modelData)
+            foreground: popup.fg
+            selected: root.mode === modelData
+            onClicked: root.persistSettings({ mode: modelData })
+          }
         }
       }
 

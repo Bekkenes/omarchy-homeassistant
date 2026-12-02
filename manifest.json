@@ -2,23 +2,59 @@
   "schemaVersion": 1,
   "id": "io.github.bekkenes.homeassistant",
   "name": "Home Assistant",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "bekkenes",
   "license": "MIT",
   "description": "Your Home Assistant dashboard as an app that lives in the bar: it starts hidden with the desktop and drops in or out with one click on the Home Assistant icon.",
-  "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
   "barWidget": {
     "displayName": "Home Assistant",
     "description": "Show or hide your Home Assistant dashboard; right-click for settings",
     "category": "Home",
-    "aliases": ["hass", "haos", "smart home", "dashboard"],
+    "aliases": [
+      "hass",
+      "haos",
+      "smart home",
+      "dashboard"
+    ],
     "allowMultiple": false,
     "defaultSection": "right",
-    "defaults": { "url": "", "autostart": true },
+    "defaults": {
+      "url": "",
+      "autostart": true,
+      "mode": "tiled",
+      "sidebar": false
+    },
     "schema": [
-      { "key": "url", "type": "string", "label": "Dashboard URL (e.g. http://homeassistant.local:8123/lovelace/0)", "defaultValue": "" },
-      { "key": "autostart", "type": "boolean", "label": "Start hidden when the desktop starts", "defaultValue": true }
+      {
+        "key": "url",
+        "type": "string",
+        "label": "Dashboard URL (e.g. http://homeassistant.local:8123/lovelace/0)",
+        "defaultValue": ""
+      },
+      {
+        "key": "autostart",
+        "type": "boolean",
+        "label": "Start hidden when the desktop starts",
+        "defaultValue": true
+      },
+      {
+        "key": "mode",
+        "type": "string",
+        "label": "Show as: fullscreen, tiled or floating",
+        "defaultValue": "tiled"
+      },
+      {
+        "key": "sidebar",
+        "type": "boolean",
+        "label": "Show Home Assistant sidebar (ha-kiosk page)",
+        "defaultValue": false
+      }
     ]
   }
 }
