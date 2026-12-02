@@ -1,0 +1,13 @@
+{
+  "bar.tooltipShown": "Home Assistant (click to hide, right-click for settings)",
+  "bar.tooltipHidden": "Home Assistant (click to show, right-click for settings)",
+  "bar.tooltipNoUrl": "Home Assistant: right-click to set your dashboard URL",
+  "panel.title": "Home Assistant",
+  "panel.url": "Dashboard URL",
+  "panel.urlHint": "Any Home Assistant page, e.g. http://homeassistant.local:8123/lovelace/0",
+  "panel.urlInvalid": "Enter an http:// or https:// address",
+  "panel.autostart": "Start hidden with the desktop",
+  "panel.save": "Save",
+  "panel.restart": "Reload app",
+  "panel.signIn": "Sign in once in the app window; it remembers you after that."
+}

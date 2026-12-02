@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Home">
+<link rel="manifest" href="/local/ha-kiosk/manifest.webmanifest">
+<link rel="icon" href="/static/icons/favicon-192x192.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/icons/favicon-apple-180x180.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #111111; overflow: hidden; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .35s ease; }
+  iframe.ready { opacity: 1; }
+  #splash { position: fixed; inset: 0; display: grid; place-items: center; font: 500 15px/1.4 system-ui, sans-serif; color: #9e9e9e; }
+  #splash img { width: 88px; height: 88px; border-radius: 22px; display: block; margin: 0 auto 14px; }
+  #splash.gone { display: none; }
+</style>
+</head>
+<body>
+<div id="splash"><div><img src="/static/icons/favicon-192x192.png" alt=""><span id="msg">Connecting …</span></div></div>
+<iframe id="ha" allow="fullscreen; autoplay"></iframe>
+<script>
+// Hides Home Assistant's own header and sidebar inside the (same-origin) frame,
+// so only the dashboard itself is visible.
+const CSS = {
+  'home-assistant-main': 'ha-sidebar{display:none!important}',
+  'ha-drawer': ':host{--ha-sidebar-width:0px!important}.sidebar-shell,.mdc-drawer,aside{display:none!important}.app-content,.mdc-drawer-app-content{margin-left:0!important;padding-left:0!important;padding-inline-start:0!important;width:100%!important}',
+  'hui-root': '.header,app-header,.toolbar{display:none!important}#view{padding-top:0!important;min-height:100%!important;padding-left:env(safe-area-inset-left)!important;padding-right:env(safe-area-inset-right)!important}:host{--header-height:0px!important}',
+};
+const frame = document.getElementById('ha');
+// Which dashboard to show: ?dash=/lovelace/0 (same Home Assistant only).
+const dash = new URLSearchParams(location.search).get('dash') || '/lovelace/0';
+frame.src = /^\/[A-Za-z0-9_\-\/]*$/.test(dash) ? dash : '/lovelace/0';
+const splash = document.getElementById('splash');
+
+function deepFind(root, tag, depth = 0) {
+  if (!root || depth > 12) return null;
+  const hit = root.querySelector(tag);
+  if (hit) return hit;
+  for (const el of root.querySelectorAll('*')) {
+    if (el.shadowRoot) { const f = deepFind(el.shadowRoot, tag, depth + 1); if (f) return f; }
+  }
+  return null;
+}
+function inject(doc) {
+  let done = 0;
+  for (const [tag, css] of Object.entries(CSS)) {
+    const el = deepFind(doc, tag);
+    const sr = el && el.shadowRoot;
+    if (!sr) continue;
+    if (!sr.querySelector('style[data-ha-kiosk]')) {
+      const s = doc.createElement('style'); s.dataset.haKiosk = ''; s.textContent = css; sr.appendChild(s);
+    }
+    done++;
+  }
+  return done === Object.keys(CSS).length;
+}
+let timer;
+function watch() {
+  clearInterval(timer);
+  let tries = 0;
+  timer = setInterval(() => {
+    let doc;
+    try { doc = frame.contentDocument; } catch (e) { return; }
+    if (!doc) return;
+    const ok = inject(doc);
+    const onLogin = frame.contentWindow.location.pathname.startsWith('/auth/');
+    if (ok || onLogin || ++tries > 60) { frame.classList.add('ready'); splash.classList.add('gone'); }
+    // keep re-checking slowly: HA re-renders these on navigation/reconnect
+    if (ok && tries > 10) { clearInterval(timer); timer = setInterval(() => { try { inject(frame.contentDocument); } catch (e) {} }, 3000); }
+  }, 150);
+}
+frame.addEventListener('load', watch);
+
+// Reload the dashboard when coming back after a long time in the background
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) frame.contentWindow.location.reload();
+});
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('/local/ha-kiosk/sw.js', { scope: '/local/ha-kiosk/' }).catch(() => {});
+}
+</script>
+</body>
+</html>

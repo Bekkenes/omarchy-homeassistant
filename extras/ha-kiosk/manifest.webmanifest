@@ -1,0 +1,15 @@
+{
+  "id": "/local/ha-kiosk/",
+  "name": "Home Assistant",
+  "short_name": "Home",
+  "start_url": "/local/ha-kiosk/index.html",
+  "scope": "/local/ha-kiosk/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "/static/icons/favicon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/favicon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/maskable_icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
