@@ -20,6 +20,13 @@ Your Home Assistant dashboard as a desktop app that lives in the Omarchy bar.
   `o.bind("SUPER + SHIFT + H", "Toggle Home Assistant", "omarchy-shell homeassistant toggle")`.
   You'll want this in fullscreen mode, where the app covers the bar.
 
+## Requirements
+
+- A Home Assistant instance you can reach from this computer.
+- A Chromium-based browser (Chromium, Chrome, Brave, Edge, Vivaldi or Helium).
+  Install Chromium with `omarchy install browser chromium` if you have none.
+  The app runs in its own profile, so your normal browser is left alone.
+
 ## Install
 
 ```bash
@@ -36,6 +43,17 @@ Then right-click the icon in the bar and enter your dashboard URL, for example
 
 Web apps need a Chromium-based browser. If you don't have one:
 `omarchy install browser chromium`.
+
+## Remove
+
+```bash
+omarchy plugin remove io.github.bekkenes.homeassistant
+```
+
+Then close the app window if it is open. To also delete its browser profile,
+including the Home Assistant sign-in, remove
+`~/.local/share/omarchy-homeassistant`. If you added a keybinding, remove that
+line from `~/.config/hypr/bindings.lua`.
 
 ## Optional: a clean, app-like dashboard (`extras/ha-kiosk`)
 
