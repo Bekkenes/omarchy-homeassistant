@@ -11,8 +11,10 @@ Your Home Assistant dashboard as a desktop app that lives in the Omarchy bar.
   (`~/.local/share/omarchy-homeassistant/browser`). You sign in to Home
   Assistant once and it stays signed in, separate from your normal browser.
 - Right-click the icon to set the dashboard URL, turn autostart on or off,
-  show or hide Home Assistant's sidebar, choose how the app is shown
-  (fullscreen, tiled or floating), or reload the app.
+  show or hide Home Assistant's sidebar, choose how the app is shown, or
+  reload the app. **Fullscreen** covers the whole screen, bar included.
+  **Tiled** puts it beside the windows on your current workspace and takes it
+  away again. **Floating** is a centered window over everything.
 - Toggle it from the keyboard by binding `omarchy-shell homeassistant toggle`,
   for example in `~/.config/hypr/bindings.lua`:
   `o.bind("SUPER + SHIFT + H", "Toggle Home Assistant", "omarchy-shell homeassistant toggle")`.

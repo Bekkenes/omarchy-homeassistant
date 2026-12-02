@@ -24,8 +24,9 @@ BarWidget {
 
   readonly property string url: cleanUrl(setting("url", ""))
   readonly property bool autostart: setting("autostart", true) !== false
-  // How the app sits on its workspace: fullscreen (over the bar too), tiled
-  // (fills the screen below the bar) or floating (a centered window).
+  // How the app is shown: fullscreen (over the bar too), tiled (beside the
+  // windows on your current workspace) or floating (a centered window). While
+  // hidden it always waits on its own special workspace.
   readonly property var modes: ["fullscreen", "tiled", "floating"]
   readonly property string mode: modes.indexOf(setting("mode", "tiled")) >= 0 ? setting("mode", "tiled") : "tiled"
   onModeChanged: poll()
@@ -42,7 +43,7 @@ BarWidget {
     return m ? "chrome-" + m[1].toLowerCase() : ""
   }
 
-  property bool shown: false          // our special workspace is on screen
+  readonly property bool shown: specialShown || tiledOut
   property bool running: false        // an app window sits on it
   property bool popupOpen: false
   property bool showWhenAdopted: false
@@ -138,57 +139,105 @@ BarWidget {
     dispatch("hl.dsp.window.center({ window = " + target + " })")
   }
 
+  property bool specialShown: false   // our special workspace is open
+  property bool tiledOut: false       // tiled mode: sitting on a normal workspace
+  property string appAddress: ""
+
+  function addr(win) { return luaString("address:" + win.address) }
+  function tuckAway(win) {
+    dispatch("hl.dsp.window.move({ workspace = " + luaString(root.special) + ", follow = false, window = " + addr(win) + " })")
+  }
+  function bringHere(win, monitors) {
+    var ws = null
+    for (var i = 0; i < monitors.length; i++) if (monitors[i].focused) ws = monitors[i].activeWorkspace
+    if (!ws && monitors.length) ws = monitors[0].activeWorkspace
+    if (!ws) return
+    dispatch("hl.dsp.window.move({ workspace = " + luaString(String(ws.id)) + ", follow = true, window = " + addr(win) + " })")
+    dispatch("hl.dsp.focus({ window = " + addr(win) + " })")
+  }
+  function onScreen(win, monitors) {
+    for (var i = 0; i < monitors.length; i++)
+      if (monitors[i].activeWorkspace && monitors[i].activeWorkspace.id === win.workspace.id) return true
+    return false
+  }
+
   function handleClients(text) {
     var data = {}
     try { data = JSON.parse(text) || {} } catch (e) { data = {} }
     var list = Array.isArray(data.clients) ? data.clients : []
     var monitors = Array.isArray(data.monitors) ? data.monitors : []
-    var mine = null, stray = null
+
+    // Ours is the window on the special workspace, the one we last placed, or
+    // (after a shell restart, with the app tiled out) an app window for the
+    // same Home Assistant host.
+    var mine = null, stray = null, byClass = null
     for (var i = 0; i < list.length && i < 1000; i++) {
       var c = list[i]
       var ws = c && c.workspace ? String(c.workspace.name || "") : ""
       var cls = String((c && c["class"]) || "")
-      if (ws === root.special && !mine) mine = c
-      else if (root.classPrefix && cls.indexOf(root.classPrefix) === 0 && Date.now() < root.adoptUntil && !stray) stray = c
+      var hostMatch = root.classPrefix && cls.indexOf(root.classPrefix) === 0
+      if (ws === root.special || (root.appAddress && c.address === root.appAddress)) { if (!mine) mine = c }
+      else if (hostMatch && Date.now() < root.adoptUntil) { if (!stray) stray = c }
+      else if (hostMatch && !byClass) byClass = c
     }
+    if (!mine && !stray && byClass) mine = byClass
 
     if (root.pendingRestart) {
       root.pendingRestart = false
-      for (var j = 0; j < list.length; j++) {
-        var w = list[j]
-        if (w && w.workspace && w.workspace.name === root.special)
-          dispatch("hl.dsp.window.close({ window = " + luaString("address:" + w.address) + " })")
-      }
+      if (mine) dispatch("hl.dsp.window.close({ window = " + addr(mine) + " })")
       root.running = false
+      root.tiledOut = false
+      root.appAddress = ""
       root.launch(true)
       return
     }
 
     if (stray) {
-      // The window we started: move it onto the special workspace without
-      // following it, then open the workspace if it was asked for.
-      dispatch("hl.dsp.window.move({ workspace = " + luaString(root.special) + ", follow = false, window = " + luaString("address:" + stray.address) + " })")
-      place(stray, monitors)
-      root.placedKey = stray.address + "|" + root.mode
+      // The window we started: tuck it onto the special workspace, put it in
+      // the chosen mode, and show it if that was asked for.
+      root.appAddress = stray.address
       root.adoptUntil = 0
       adoptTimer.stop()
       root.running = true
-      if (root.showWhenAdopted && !root.shown) dispatch("hl.dsp.workspace.toggle_special(" + luaString(root.workspaceName) + ")")
+      tuckAway(stray)
+      place(stray, monitors)
+      root.placedKey = stray.address + "|" + root.mode
+      if (root.showWhenAdopted) show(stray, monitors, true)
       return
     }
 
     root.running = !!mine
+    root.appAddress = mine ? mine.address : ""
+    var inSpecial = !!mine && mine.workspace.name === root.special
+    root.tiledOut = !!mine && !inSpecial
+
     // Apply the mode once per window and whenever it changes; after that the
-    // window is left as you arrange it.
+    // window is left as you arrange it. Leaving tiled mode while the app is
+    // out sends it home first.
     if (mine && root.placedKey !== mine.address + "|" + root.mode) {
       root.placedKey = mine.address + "|" + root.mode
+      if (!inSpecial && root.mode !== "tiled") { tuckAway(mine); root.tiledOut = false; inSpecial = true }
       place(mine, monitors)
     }
+
     if (root.pendingToggle) {
       root.pendingToggle = false
-      if (mine) dispatch("hl.dsp.workspace.toggle_special(" + luaString(root.workspaceName) + ")")
-      else if (Date.now() >= root.adoptUntil) root.launch(true)
+      if (!mine) { if (Date.now() >= root.adoptUntil) root.launch(true); return }
+      if (!inSpecial) {
+        // Tiled out: hide it if you can see it, otherwise fetch it here.
+        if (onScreen(mine, monitors)) { tuckAway(mine); root.tiledOut = false }
+        else bringHere(mine, monitors)
+      } else if (root.specialShown) {
+        dispatch("hl.dsp.workspace.toggle_special(" + luaString(root.workspaceName) + ")")
+      } else {
+        show(mine, monitors, false)
+      }
     }
+  }
+
+  function show(win, monitors, fresh) {
+    if (root.mode === "tiled") { bringHere(win, monitors); root.tiledOut = true }
+    else if (!root.specialShown) dispatch("hl.dsp.workspace.toggle_special(" + luaString(root.workspaceName) + ")")
   }
 
   Timer {
@@ -220,8 +269,14 @@ BarWidget {
       onStreamFinished: {
         var list = []
         try { list = JSON.parse(this.text) || [] } catch (e) { list = [] }
-        for (var i = 0; i < list.length; i++)
-          if (list[i] && list[i].workspace && list[i].workspace.name === root.special) { root.running = true; return }
+        for (var i = 0; i < list.length; i++) {
+          var c = list[i]
+          var cls = String((c && c["class"]) || "")
+          if (c && ((c.workspace && c.workspace.name === root.special) || (root.classPrefix && cls.indexOf(root.classPrefix) === 0))) {
+            root.poll()
+            return
+          }
+        }
         root.launch(false)
       }
     }
@@ -241,8 +296,8 @@ BarWidget {
     function onRawEvent(event) {
       if (event.name === "activespecial") {
         var name = String(event.data || "").split(",")[0]
-        root.shown = name === root.special
-      } else if (event.name === "closewindow" || event.name === "openwindow" || event.name === "movewindowv2") {
+        root.specialShown = name === root.special
+      } else if (event.name === "closewindow" || event.name === "openwindow" || event.name === "movewindowv2" || event.name === "workspacev2") {
         root.poll()
       }
     }
