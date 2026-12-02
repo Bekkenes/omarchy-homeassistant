@@ -2,6 +2,8 @@
 
 Your Home Assistant dashboard as a desktop app that lives in the Omarchy bar.
 
+![HAOS App: a Home Assistant dashboard next to the plugin's settings panel](preview.png)
+
 - Click the Home Assistant icon (󰟐) to show the dashboard. It drops in over
   whatever you are doing on its own special workspace, like the scratchpad.
   Click again and it's gone.
