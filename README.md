@@ -1,4 +1,4 @@
-# Home Assistant for Omarchy
+# HAOS App for Omarchy
 
 Your Home Assistant dashboard as a desktop app that lives in the Omarchy bar.
 

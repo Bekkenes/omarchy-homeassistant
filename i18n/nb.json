@@ -2,7 +2,7 @@
   "bar.tooltipShown": "Home Assistant (klikk for å skjule, høyreklikk for innstillinger)",
   "bar.tooltipHidden": "Home Assistant (klikk for å vise, høyreklikk for innstillinger)",
   "bar.tooltipNoUrl": "Home Assistant: høyreklikk for å angi adressen til dashbordet",
-  "panel.title": "Home Assistant",
+  "panel.title": "HAOS App",
   "panel.url": "Dashbord-adresse",
   "panel.urlHint": "En hvilken som helst Home Assistant-side, f.eks. http://homeassistant.local:8123/lovelace/0",
   "panel.urlInvalid": "Skriv inn en http://- eller https://-adresse",
