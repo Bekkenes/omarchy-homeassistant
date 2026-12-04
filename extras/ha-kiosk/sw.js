@@ -1,9 +1,12 @@
 // Minimal service worker: caches the app shell so it starts instantly; HA itself is always fetched live.
-const CACHE = 'ha-kiosk-v1';
+// Caches are shared by everything on the Home Assistant origin, so this worker
+// only ever touches its own, named with this prefix.
+const CACHE_PREFIX = 'ha-kiosk-';
+const CACHE = CACHE_PREFIX + 'v2';
 const SHELL = ['/local/ha-kiosk/index.html', '/local/ha-kiosk/manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener('fetch', (e) => {
